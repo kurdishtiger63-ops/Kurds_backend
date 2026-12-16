@@ -1,18 +1,19 @@
-"use strict";
 const { decodeFile, toTree, fetchAsset } = require("../lib/rbxm");
 
 module.exports = async (req, res) => {
-  res.setHeader("Content-Type", "application/json");
+  res.setHeader("Access-Control-Allow-Origin", "*");
   try {
-    const id = Number(new URL(req.url, "http://x").searchParams.get("id"));
-    if (!Number.isFinite(id) || id <= 0) throw new Error("Bad id");
-    const buf = await fetchAsset(id);
+    const id = Number(req.query.id);
+    if (!id || id <= 0) {
+      res.status(400).json({ ok: false, error: "Missing or invalid id" });
+      return;
+    }
+    const key = req.headers["x-roblox-key"];
+    const buf = await fetchAsset(id, key);
     const roots = decodeFile(buf);
-    const out = toTree(roots, 2500);
-    res.statusCode = 200;
-    res.end(JSON.stringify({ ok: true, tree: out.tree, count: out.count, truncated: out.truncated }));
+    const { tree, count, truncated } = toTree(roots, 400);
+    res.status(200).json({ ok: true, tree, count, truncated });
   } catch (e) {
-    res.statusCode = 200;
-    res.end(JSON.stringify({ ok: false, error: String((e && e.message) || e).slice(0, 200) }));
+    res.status(200).json({ ok: false, error: String((e && e.message) || e) });
   }
 };
